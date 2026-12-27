@@ -1,0 +1,6 @@
+node_modules/
+p2f/
+*.wav
+out/reel.mp4
+.env
+__pycache__/
