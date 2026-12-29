@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8"><title>3D বাড়ি ডেমো</title>
+<meta name="claude:search" content="An interactive 3D house viewer in Bangla. Spin a two-storey duplex at dusk, lift off the roof to see each floor from above, and tap a room to step inside and look around. Real-estate 3D website demo, property walkthrough, floor plan viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;700&family=Archivo:wght@700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#101923;color:#f2f5fa;font:16px/1.45 "Anek Bangla",system-ui,sans-serif;overflow:hidden;color-scheme:dark}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;inset:0 0 auto;padding:16px 18px 40px;display:flex;justify-content:space-between;gap:16px;pointer-events:none;background:linear-gradient(#101923d9,#10192300)}
+h1{margin:0;font-size:clamp(20px,5vw,30px);line-height:1.15;font-weight:700}
+header p{margin:4px 0 0;color:#c9d5e3;font-size:15px}
+header b{font:700 22px Archivo,sans-serif;letter-spacing:-.02em}header b i{color:#ffa64d;font-style:normal}
+footer{position:fixed;inset:auto 0 0;padding:44px 16px 12px;background:linear-gradient(#10192300,#101923e6 45%);display:grid;gap:10px;pointer-events:none}
+footer>*{pointer-events:auto}
+nav{display:flex;gap:8px;max-width:520px}
+button{font:inherit;color:inherit;min-height:44px;border:0;border-radius:10px;padding:8px 14px;background:#24364acc;cursor:pointer}
+nav button{flex:1;font-weight:500}
+button[aria-pressed=true]{background:#ffa64d;color:#101923;font-weight:700}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#rooms{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+#rooms button{flex:none;text-align:start;line-height:1.25;padding:7px 14px}
+#rooms small{display:block;font-size:13px;opacity:.85}
+.tag{position:fixed;left:0;top:0;min-height:0;padding:4px 9px;border-radius:7px;font-size:14px;line-height:1.2;background:#101923d9;white-space:nowrap;will-change:transform}
+#hint{color:#c9d5e3;font-size:14px;margin:0}
+details{font-size:13px;color:#b7c5d8}details p{margin:4px 0 0;max-width:80ch}summary{cursor:pointer;min-height:24px}
+a{color:#ffc180}
+#msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;pointer-events:none}
+[hidden]{display:none!important}
+</style></head><body>
+<canvas id="c" aria-label="বাড়ির 3D মডেল"></canvas>
+<div id="tags"></div>
+<header><div><h1 id="title">দোতলা ডুপ্লেক্স</h1><p id="sub">দুইটি ফ্ল্যাট, আসল নকশার ফাইল থেকে তৈরি</p></div><b>Hariken<i>.</i></b></header>
+<div id="msg">মডেল লোড হচ্ছে…</div>
+<footer>
+<p id="hint">আঙুল দিয়ে ঘোরান, দুই আঙুলে জুম করুন</p>
+<div id="rooms" hidden></div>
+<nav id="views"><button id="v-all" data-v="all">পুরো বাড়ি</button><button id="v-2" data-v="2">দোতলা</button><button id="v-1" data-v="1">নিচতলা</button></nav>
+<details><summary>মডেলের উৎস ও লাইসেন্স</summary><p>BSI (2020) "Duplex Apartment Test Files," buildingSMART International, <a href="https://github.com/buildingsmart-community/Community-Sample-Test-Files">github.com/buildingsmart-community/Community-Sample-Test-Files</a>, CC BY 4.0. পরিবর্তন: IFC থেকে ওয়েব 3D-তে রূপান্তর, রং, আলো, গাছ ও পরিবেশ যোগ, ঘরের নাম বাংলায়। এটি নমুনা, বিক্রির কোনো প্রকল্প নয়।</p></details>
+</footer>
+<script src="model.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=i=>document.getElementById(i),bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ren=new T.WebGLRenderer({canvas:$('c'),antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.localClippingEnabled=true;
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.05,400),C=new T.Vector3(4.4,2.6,8.9);
+scene.fog=new T.Fog('#5b5878',45,150);
+const pm=new T.PMREMGenerator(ren);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.28;
+// dusk sky
+const tex=(w,h,f)=>{const k=document.createElement('canvas');k.width=w;k.height=h;f(k.getContext('2d'),w,h);const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;return t};
+const sky=tex(4,512,(g,w,h)=>{const l=g.createLinearGradient(0,0,0,h);[[0,'#0c1a3c'],[.3,'#24407c'],[.43,'#6a64a0'],[.485,'#e08d6c'],[.5,'#ffb877'],[.51,'#5b5878'],[1,'#1c2430']].forEach(s=>l.addColorStop(...s));g.fillStyle=l;g.fillRect(0,0,w,h)});
+scene.add(new T.Mesh(new T.SphereGeometry(180,32,24),new T.MeshBasicMaterial({map:sky,side:T.BackSide,fog:false,toneMapped:false})));
+scene.add(new T.HemisphereLight('#8fa6e6','#4a3a33',1.0));
+const sun=new T.DirectionalLight('#ffbf94',2.0);sun.position.set(-20,17,-12).add(C);sun.target.position.copy(C);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
+Object.assign(sun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:60});scene.add(sun,sun.target);
+// materials by building part
+const clip=new T.Plane(new T.Vector3(0,-1,0),12),M=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.8,side:T.DoubleSide,clippingPlanes:[clip],clipShadows:true,...o});
+const wood=tex(512,512,(g,w,h)=>{let s=7;g.fillStyle='#a5825a';g.fillRect(0,0,w,h);const r=()=>(s=s*16807%2147483647)/2147483647;for(let y=0;y<8;y++)for(let x=-1;x<3;x++){const v=r();g.fillStyle=`hsl(${29+v*4} ${33+v*6}% ${50+v*6}%)`;const X=x*220+(y%2)*110;g.fillRect(X,y*64,222,64);for(let i=0;i<9;i++){g.fillStyle=`rgba(70,40,20,${.04+r()*.07})`;g.fillRect(X,y*64+r()*62,222,1+r()*2)}g.fillStyle='#3c26188c';g.fillRect(X,y*64,2,64)}g.fillStyle='#3c26188c';for(let y=0;y<8;y++)g.fillRect(0,y*64,w,1.5)});
+const tile=tex(256,256,(g,w,h)=>{g.fillStyle='#d9d8d2';g.fillRect(0,0,w,h);g.fillStyle='#a9aaa8';for(let i=0;i<2;i++){g.fillRect(i*128,0,3,h);g.fillRect(0,i*128,w,3)}});
+const brick=tex(512,512,(g,w,h)=>{let s=5;const r=()=>(s=s*16807%2147483647)/2147483647;g.fillStyle='#8d8179';g.fillRect(0,0,w,h);for(let y=0;y<16;y++)for(let x=-1;x<5;x++){const v=r();g.fillStyle=`hsl(${14+v*8} ${30+v*10}% ${36+v*13}%)`;g.fillRect(x*128+(y%2)*64+3,y*32+3,122,26)}});
+for(const t of[wood,tile,brick]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8}
+const mt={wall:M('#efe9df',{roughness:.92}),party:M('#efe9df',{roughness:.92}),out:M('#fff',{map:brick,roughness:.95}),ceil:M('#f7f4ee'),glass:new T.MeshPhysicalMaterial({color:'#9fc3dd',transparent:true,opacity:.2,roughness:.05,side:T.DoubleSide,clippingPlanes:[clip],depthWrite:false}),frame:M('#3b3f46',{roughness:.45,metalness:.4}),door:M('#8a5a3a',{roughness:.6}),slab:M('#8d8c8a'),roof:M('#4b4f57'),steel:M('#2f343c',{roughness:.4,metalness:.6}),stair:M('#b98a55',{roughness:.6}),cab:M('#e7e3da',{roughness:.5}),top:M('#2c2f33',{roughness:.25}),sofa:M('#3f6673',{roughness:1}),bed:M('#dfe3ea',{roughness:1}),table:M('#7a5136',{roughness:.5}),wood:M('#fff',{map:wood,roughness:.55}),tile:M('#fff',{map:tile,roughness:.3}),deck:M('#a59c90')};
+const pick=(id,type,mat)=>{const n=NAMES[id]||'';
+ if(type==='IfcFurnishingElement')return/Sofa/.test(n)?mt.sofa:/Bed/.test(n)?mt.bed:/Table/.test(n)?mt.table:/Counter/.test(n)?mt.top:mt.cab;
+ if(/6301|17475|^IfcWindow$/.test(mat))return mt.glass;
+ if(type==='IfcWindow')return mt.frame;if(type==='IfcDoor')return mt.door;if(type==='IfcCovering')return mt.ceil;
+ if(type==='IfcSlab')return/Roof/.test(n)?mt.roof:/Exterior/.test(n)?mt.deck:mt.slab;
+ if(/Beam|Railing/.test(type))return mt.steel;if(/Stair|Member/.test(type))return mt.stair;if(type==='IfcFooting')return mt.slab;
+ return/Exterior|Brick|Party|Foundation/i.test(n)?(/Party/.test(n)?mt.party:mt.out):mt.wall};
+const back=new T.MeshBasicMaterial({color:'#2b3645',side:T.BackSide,clippingPlanes:[clip]});for(const k of['wall','out'])mt[k].side=T.FrontSide;   // back faces drawn flat = solid-looking cut walls
+const uvBox=g=>{const p=g.attributes.position,n=g.attributes.normal,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){u[i*2]=(Math.abs(n.getX(i))>.5?p.getZ(i):p.getX(i))/.9;u[i*2+1]=(Math.abs(n.getY(i))>.5?p.getZ(i):p.getY(i))/1.2}g.setAttribute('uv',new T.BufferAttribute(u,2))};
+// outside walls: brick only on faces that look away from the house, plaster on the inside
+const split=g=>{const p=g.attributes.position,n=g.attributes.normal,A=[],B=[];for(let i=0;i<p.count;i+=3){const x=(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3-C.x,z=(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3-C.z,o=Math.abs(n.getX(i))>.5?Math.sign(n.getX(i))===Math.sign(x)&&Math.abs(x)>4.1:Math.abs(n.getZ(i))>.5?Math.sign(n.getZ(i))===Math.sign(z)&&Math.abs(z)>8.6:p.getY(i)>6;(o?A:B).push(i)}
+ return[A,B].map(L=>{const q=new T.BufferGeometry();for(const k of['position','normal','uv']){const a=g.attributes[k],z=a.itemSize,o=new Float32Array(L.length*3*z);L.forEach((i,j)=>o.set(a.array.subarray(i*z,(i+3)*z),j*3*z));q.setAttribute(k,new T.BufferAttribute(o,z))}return q})};
+const main=[],pickable=[],house=new T.Group();scene.add(house);
+const bin=Uint8Array.from(atob(GLB),c=>c.charCodeAt(0)).buffer;
+const gltf=await new GLTFLoader().parseAsync(bin,'');
+gltf.scene.updateMatrixWorld(true);const meshes=[];gltf.scene.traverse(o=>o.isMesh&&meshes.push(o));
+const nameOf=o=>{for(let p=o;p;p=p.parent){const n=gltf.parser.json.nodes[gltf.parser.associations.get(p)?.nodes]?.name;if(n?.includes('|'))return n}return o.name};
+for(const o of meshes){const[a,b,c='']=nameOf(o).split('|');o.geometry.applyMatrix4(o.matrixWorld);const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry;g.computeVertexNormals();let m;
+ if(a==='room'){const r=ROOMS.find(r=>r.no===b);if(!r&&!/105/.test(b))continue;const P=g.attributes.position,uv=new Float32Array(P.count*2);for(let i=0;i<P.count;i++){uv[i*2]=P.getX(i)/1.6;uv[i*2+1]=P.getZ(i)/1.6}g.setAttribute('uv',new T.BufferAttribute(uv,2));m=new T.Mesh(g,r&&/বাথরুম|রান্না|ইউটি/.test(r.bn)?mt.tile:mt.wood);if(r){m.userData.room=r;pickable.push(m)}}
+ else{let w=pick(a,b,c);if(/Sofa|Bed-/.test(NAMES[a]||'')){g.computeBoundingBox();main.push(g.boundingBox.getCenter(new T.Vector3()))}
+  if(w===mt.out||w===mt.wall)house.add(new T.Mesh(g,back));
+  if(w===mt.out){uvBox(g);const[o,n]=split(g);const e=new T.Mesh(n,mt.wall);e.castShadow=e.receiveShadow=true;house.add(e);m=new T.Mesh(o,mt.out)}else m=new T.Mesh(g,w);m.castShadow=w!==mt.glass}
+ m.receiveShadow=true;house.add(m)}
+// garden
+const ground=new T.Mesh(new T.CircleGeometry(150,64),new T.MeshStandardMaterial({color:'#3c5638',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
+const rnd=(s=>()=>(s=s*16807%2147483647)/2147483647)(11),spots=[];for(let i=0;i<900&&spots.length<70;i++){const a=rnd()*6.283,d=15+rnd()**1.4*60,x=C.x+Math.cos(a)*d,z=C.z+Math.sin(a)*d;if(Math.abs(x-C.x)<4&&d<26)continue;if(spots.every(p=>Math.hypot(p[0]-x,p[1]-z)>3.2))spots.push([x,z,.75+rnd()*.7])}
+const crown=new T.IcosahedronGeometry(1.5,5);{const p=crown.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+.16*Math.sin(x*4.1+y*3)*Math.cos(z*3.7+y*2.3);p.setXYZ(i,x*k,y*k*1.12,z*k)}const n=crown.attributes.normal,q=new T.Vector3();for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i).normalize();n.setXYZ(i,q.x,q.y,q.z)}}
+const tr=new T.InstancedMesh(new T.CylinderGeometry(.1,.17,2.4,7),new T.MeshStandardMaterial({color:'#4c3a2d'}),70),cr=new T.InstancedMesh(crown,new T.MeshStandardMaterial({color:'#47683f',roughness:1}),140),q=new T.Matrix4(),col=new T.Color();
+spots.forEach(([x,z,s],i)=>{q.makeScale(s,s,s).setPosition(x,1.2*s-.16,z);tr.setMatrixAt(i,q);for(let k=0;k<2;k++){const e=k?.68:1;q.makeScale(s*e,s*e,s*e).setPosition(x+(k?.75*s:0),(k?4.1:3.1)*s,z+(k?.35*s:0));cr.setMatrixAt(i*2+k,q);cr.setColorAt(i*2+k,col.setHSL(.27+rnd()*.07,.28,.26+rnd()*.12))}});
+tr.count=spots.length;cr.count=spots.length*2;for(const o of[tr,cr]){o.castShadow=o.receiveShadow=true;scene.add(o)}
+// warm lamps inside
+const lamps=ROOMS.filter(r=>/বসার|রান্না|শোবার/.test(r.bn)).map(r=>{const l=new T.PointLight('#ffd3a0',6.5,9,1.6);l.position.set((r.x[0]+r.x[1])/2,r.y+1.75,(r.z[0]+r.z[1])/2);l.userData.lv=r.lv;scene.add(l);return l});
+// camera
+const ctl=new OrbitControls(cam,$('c'));ctl.enableDamping=true;ctl.enablePan=false;
+let mode='all',room=null,fly=null,tags=[];
+const pose=(p,t,h,f=42)=>{const from={p:cam.position.clone(),t:ctl.target.clone(),h:clip.constant,f:cam.fov};ctl.enabled=false;fly={from,to:{p,t,h,f},s:performance.now(),d:still?1:1500}};
+const fit=()=>Math.max(1.3,1.5/cam.aspect);
+function show(v){mode=v;room=null;const k=fit();ctl.rotateSpeed=1;ctl.enableZoom=true;ctl.minDistance=6;ctl.maxDistance=90;ctl.minPolarAngle=0;ctl.maxPolarAngle=1.53;
+ if(v==='all')pose(new T.Vector3(-14*k,6.5*k,-9*k).add(C),C.clone().setY(cam.aspect<1?1:.8),12);
+ else{const y=v==='2'?3.1:0;const p=cam.aspect<1,t=new T.Vector3(C.x+(p?0:-1.6),y,C.z+(p?1.8:0));pose((p?new T.Vector3(0,33*Math.max(1,.46/cam.aspect),7):new T.Vector3(-9,20*Math.max(1,1.4/cam.aspect),0)).add(t),t,y+2.3)}
+ $('title').textContent={all:'দোতলা ডুপ্লেক্স',2:'দোতলা',1:'নিচতলা'}[v];$('sub').textContent=v==='all'?'দুইটি ফ্ল্যাট, আসল নকশার ফাইল থেকে তৈরি':'ঘরে ঢুকতে নামের উপর চাপ দিন';
+ $('hint').textContent='আঙুল দিয়ে ঘোরান, দুই আঙুলে জুম করুন';ui()}
+function enter(r){room=r;mode=String(r.lv);const y=r.y+1.5,floor=pickable.find(m=>m.userData.room===r),cx=(r.x[0]+r.x[1])/2,cz=(r.z[0]+r.z[1])/2;
+ const inside=(x,z)=>{ray.set(new T.Vector3(x,r.y+1,z),new T.Vector3(0,-1,0));return ray.intersectObject(floor).length>0};
+ const near=main.filter(m=>Math.abs(m.y-r.y)<1.5&&inside(m.x,m.z)),f=near.length?near.reduce((a,m)=>a.add(m),new T.Vector3()).divideScalar(near.length):new T.Vector3(cx,y,cz);
+ let p=new T.Vector3(cx,y,cz),best=-1;for(let a=0;a<=8;a++)for(let b=0;b<=8;b++){const x=r.x[0]+.5+(r.x[1]-r.x[0]-1)*a/8,z=r.z[0]+.5+(r.z[1]-r.z[0]-1)*b/8,d=Math.hypot(x-f.x,z-f.z);if(d>best&&inside(x,z)&&inside(x+.3,z)&&inside(x-.3,z)&&inside(x,z+.3)&&inside(x,z-.3)){best=d;p.set(x,y,z)}}
+ const dir=new T.Vector3(f.x-p.x,0,f.z-p.z);if(dir.lengthSq()<.01)dir.set(0,0,1);dir.normalize().setY(-.17);
+ ctl.minDistance=0;ctl.maxDistance=1;ctl.enableZoom=false;ctl.minPolarAngle=.9;ctl.maxPolarAngle=2.2;pose(p,p.clone().addScaledVector(dir,.05),12,cam.aspect<1?78:64);
+ $('title').textContent=r.bn;$('sub').textContent=`ফ্ল্যাট ${r.flat}, ${bn(Math.round(r.m2*10.764))} বর্গফুট (${bn(r.m2)} বর্গমিটার)`;$('hint').textContent='চারপাশে দেখতে টানুন। বের হতে নিচের ফ্লোর বাটন চাপুন।';ui()}
+function ui(){document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===mode));
+ const L=mode==='all'?[]:ROOMS.filter(r=>r.lv==mode).sort((a,b)=>a.flat.localeCompare(b.flat)||b.m2-a.m2);$('rooms').hidden=!L.length;
+ $('rooms').replaceChildren(...L.map(r=>{const b=document.createElement('button'),s=document.createElement('small');b.id='r-'+r.no;b.textContent=r.bn;s.textContent=`ফ্ল্যাট ${r.flat}, ${bn(Math.round(r.m2*10.764))} বর্গফুট`;b.append(s);b.setAttribute('aria-pressed',r===room);b.onclick=()=>enter(r);return b}));
+ tags.forEach(t=>t.e.remove());tags=room?[]:L.filter(r=>r.m2>4).map(r=>{const e=document.createElement('button');e.className='tag';e.tabIndex=-1;e.textContent=r.bn;e.onclick=()=>enter(r);$('tags').append(e);return{e,p:new T.Vector3((r.x[0]+r.x[1])/2,r.y+.6,(r.z[0]+r.z[1])/2)}})}
+$('views').onclick=e=>{const v=e.target.dataset.v;if(v)show(v)};
+let dn;const ray=new T.Raycaster();$('c').addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);
+$('c').addEventListener('pointerup',e=>{if(room||mode==='all'||!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>6)return;ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);const h=ray.intersectObjects(pickable.filter(m=>m.userData.room.lv==mode))[0];if(h)enter(h.object.userData.room)});
+const size=()=>{ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
+const v=new T.Vector3();
+function frame(now){const nr=cam.position.distanceTo(C)>16?2:.05;if(cam.near!==nr){cam.near=nr;cam.updateProjectionMatrix()}
+ if(fly){const u=Math.min(1,(now-fly.s)/fly.d),e=u<.5?4*u**3:1-((-2*u+2)**3)/2,{from:a,to:b}=fly;cam.position.lerpVectors(a.p,b.p,e);ctl.target.lerpVectors(a.t,b.t,e);clip.constant=a.h+(b.h-a.h)*e;cam.fov=a.f+(b.f-a.f)*e;cam.updateProjectionMatrix();cam.lookAt(ctl.target);if(u>=1){fly=null;ctl.enabled=true;ctl.rotateSpeed=room?-.45:1}}
+ else{ctl.autoRotate=mode==='all'&&!still;ctl.autoRotateSpeed=.5;ctl.update()}
+ for(const l of lamps)l.visible=true;
+ ren.render(scene,cam);
+ for(const t of tags){v.copy(t.p).project(cam);t.e.style.transform=`translate(${(v.x+1)/2*innerWidth}px,${(1-v.y)/2*innerHeight}px) translate(-50%,-50%)`;t.e.style.visibility=fly?'hidden':''}}
+cam.position.set(-24,14,-16).add(C);ctl.target.copy(C);$('msg').remove();window.app={show,enter,ROOMS};show('all');ren.setAnimationLoop(frame);
+</script>
+</body></html>

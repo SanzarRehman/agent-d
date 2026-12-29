@@ -1,0 +1,10 @@
+const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
+(async()=>{const s=http.createServer((q,r)=>{const f=path.join(__dirname,'site',q.url==='/'?'index.html':q.url);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('.js')?'text/javascript':'text/html'});r.end(fs.readFileSync(f))}).listen(8123);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const run=async(tag,vp,steps)=>{const p=await b.newPage({viewport:vp});p.on('console',m=>/error|warn/.test(m.type())&&console.log(tag,m.text().slice(0,300)));p.on('pageerror',e=>console.log(tag,'ERR',e.message));
+await p.route('https://cdn.jsdelivr.net/npm/three@0.180.0/**',r=>r.fulfill({path:__dirname+'/web/node_modules/three/'+r.request().url().split('three@0.180.0/')[1],contentType:'text/javascript'}));await p.route('https://fonts.*/**',r=>r.abort());
+await p.emulateMedia({reducedMotion:'reduce'});await p.goto('http://localhost:8123/');await p.waitForFunction('window.app',null,{timeout:60000});
+for(const[n,js]of steps){await p.evaluate(js);await p.waitForTimeout(2500);await p.screenshot({path:`shots/${tag}_${n}.png`})}await p.close()};
+fs.mkdirSync('shots',{recursive:true});const R=n=>`app.enter(app.ROOMS.find(r=>r.no==='${n}'))`;
+await Promise.all([run('m',{width:390,height:844},[['all',"app.show('all')"],['2',"app.show('2')"],['1',"app.show('1')"],['liv',R('A203')]]),run('d',{width:1100,height:700},[['all',"app.show('all')"],['2',"app.show('2')"],['bed',R('B202')],['liv',R('B102')]])]);
+await b.close();s.close()})().catch(e=>{console.log(e.message);process.exit(1)});

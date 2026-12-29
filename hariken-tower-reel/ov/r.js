@@ -1,0 +1,6 @@
+const {chromium}=require('playwright'),fs=require('fs'),D=__dirname,F=D+'/../../hariken-reel/fonts/node_modules/@fontsource/archivo/files/archivo-latin-';
+const u=f=>'data:font/woff2;base64,'+fs.readFileSync(f).toString('base64');const L=[...fs.readFileSync(D+'/../../hariken-reel/site/hariken-logo-dark.svg','utf8').matchAll(/translate\(([\d.]+) 0\)" fill="#f2f5fa" d="([^"]+)"/g)].map(m=>({x:+m[1],d:m[2]}));
+const V=JSON.parse(fs.readFileSync(D+'/v.json'));let h=fs.readFileSync(D+'/page.html','utf8');for(const k in V)h=h.replaceAll(k,V[k]);h=h.replace('LA700',u(F+'700-normal.woff2')).replace('LA500',u(F+'500-normal.woff2')).replace('LOGO',()=>JSON.stringify(L));
+(async()=>{const[,,mode,list]=process.argv;const b=await chromium.launch(),p=await b.newPage({viewport:{width:1080,height:1920}});p.on('pageerror',e=>console.log('ERR',e.message));await p.setContent(h);await p.evaluate(()=>window.ready);
+const N0=0,TE=Math.round(8*960/112/4*24)||0,E0=585/24-1e-6;const fr=list?list.split(',').map(Number):[...Array(712).keys()].filter(i=>i%+process.env.M==+process.env.K);
+for(const i of fr){const t=i/24,end=t>=E0;const d=await p.evaluate(([t,e])=>{draw(t,e);return c.toDataURL('image/png')},[end?t-E0:t,end]);fs.writeFileSync(`${D}/${mode=='all'?(end?'e':'t'):mode}/${String(i).padStart(4,'0')}.png`,Buffer.from(d.split(',')[1],'base64'))}await b.close()})()

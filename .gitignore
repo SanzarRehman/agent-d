@@ -1,0 +1,12 @@
+node_modules/
+__pycache__/
+*.blend
+*.blend1
+*.exr
+hariken-tower-reel/f/
+hariken-tower-reel/f2/
+hariken-tower-reel/ov/t/
+hariken-tower-reel/ov/e/
+hariken-tower-reel/mus/*.wav
+hariken-tower-reel/mus/*.mid
+hariken-tower-reel/x.png
