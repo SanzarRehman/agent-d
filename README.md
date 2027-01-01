@@ -8,3 +8,4 @@
 | `hariken-reel` | Bangla pencil Reel | `out/hariken_reel_bn_v6.mp4` |
 | `hariken-inbox-dots` | AI inbox, dot animation sample | `out/hariken_dots_sample.mp4` |
 | `brand` | Hariken logo and the Archivo font (open licence) | |
+| `hariken-mind-reel` | Inside the client's mind, paper cut-out Reel | `out/hariken_mind_reel_v1.mp4` |

@@ -1,0 +1,15 @@
+// node render.js sheet t1,t2,.. out.png   |   node render.js part k n   (frames k, k+n, ...)
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path');const B=process.env.BRAND||__dirname+'/../brand/';
+(async()=>{const b=await chromium.launch({args:['--force-color-profile=srgb']}),p=await b.newPage({viewport:{width:1080,height:1920}});p.on('pageerror',e=>{console.log('ERR',e.message);process.exit(1)});
+const svg=fs.readFileSync(B+'hariken-logo-dark.svg','utf8');
+await p.setContent(`<style>@font-face{font-family:A;font-weight:700;src:url(data:font/woff2;base64,${fs.readFileSync(B+'archivo-latin-700-normal.woff2').toString('base64')})}body{margin:0}</style><canvas id=c width=1080 height=1920></canvas><div id=l style="position:absolute;visibility:hidden">${svg}</div>`);
+await p.addScriptTag({content:'const WORDS='+fs.readFileSync(__dirname+'/words.json','utf8')+';'+fs.readFileSync(__dirname+'/paper.js','utf8')+fs.readFileSync(__dirname+'/scenes.js','utf8')});
+await p.evaluate(async()=>{await setup();const P=[...document.querySelectorAll('#l svg path, #l svg rect')].map(e=>{const m=e.getCTM(),b=e.getBBox();let d=e.getAttribute('d');if(!d)d=rect(b.x,b.y,b.width,b.height);return{d,b,m}});
+ const x0=Math.min(...P.map(q=>q.m.e+q.b.x*q.m.a)),x1=Math.max(...P.map(q=>q.m.e+(q.b.x+q.b.width)*q.m.a)),S=690/(x1-x0),ys=P.map(q=>q.m.f+(q.b.y+q.b.height/2)*q.m.d),y0=Math.min(...P.map(q=>q.m.f+Math.min(q.b.y*q.m.d,(q.b.y+q.b.height)*q.m.d))),y1=Math.max(...P.map(q=>q.m.f+Math.max(q.b.y*q.m.d,(q.b.y+q.b.height)*q.m.d)));
+ LOGO=P.map((q,i)=>({raw:q,cx:(q.m.e+(q.b.x+q.b.width/2)*q.m.a-(x0+x1)/2)*S,cy:(ys[i]-(y0+y1)/2)*S,k:S*q.m.a,f:Math.sign(q.m.d)})).map(g=>{const e=document.createElementNS(NS,'path');e.setAttribute('d',g.raw.d);const L=e.getTotalLength(),n=400,pp=[];
+  const parts=g.raw.d.split(/(?=M)/).map(s=>{e.setAttribute('d',s);const L=e.getTotalLength(),n=Math.max(40,Math.min(260,L*g.k/5|0));return 'M'+[...Array(n).keys()].map(i=>{const a=e.getPointAtLength(i/n*L);return[((a.x-g.raw.b.x-g.raw.b.width/2)*g.k).toFixed(2),((a.y-g.raw.b.y-g.raw.b.height/2)*g.k*g.f+g.cy).toFixed(2)].join(' ')}).join('L')+'Z'}).join('');return{d:parts,cx:g.cx,px:0,py:0,s:1,r:.7}}).sort((a,b)=>a.cx-b.cx)});
+const shot=async(t,q)=>Buffer.from(await p.evaluate(([t,q])=>{draw(t);return cv.toDataURL('image/jpeg',q).split(',')[1]},[t,q]),'base64');
+const[,,m,a,o]=process.argv;
+if(m=='sheet'){const T=a.split(',').map(Number);fs.mkdirSync('t',{recursive:true});for(const f of fs.readdirSync('t'))fs.unlinkSync('t/'+f);const s=Date.now();for(let i=0;i<T.length;i++)fs.writeFileSync(`t/${String(i).padStart(3,'0')}.jpg`,await shot(T[i],.92));console.log(((Date.now()-s)/T.length/1000).toFixed(2),'s per frame');const c=Math.min(9,T.length),r=Math.ceil(T.length/c);require('child_process').execSync(`ffmpeg -v error -y -i t/%03d.jpg -vf "scale=300:-1,tile=${c}x${r}" -frames:v 1 ${o}`)}
+else{fs.mkdirSync('f',{recursive:true});for(let i=+a;i<1200;i+=+o)fs.writeFileSync(`f/${String(i).padStart(4,'0')}.jpg`,await shot(i/24,.96))}
+await b.close()})()
