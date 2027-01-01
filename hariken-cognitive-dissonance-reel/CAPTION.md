@@ -4,13 +4,13 @@ You lied to yourself today. Before breakfast. 🤥
 "It was expensive, but it will last."
 "I'll start on Sunday."
 
-In 1959, Leon Festinger and James Carlsmith paid students to say a boring task was fun. In their study, the ones paid just $1 came to like the task more than the ones paid $20.
+You buy expensive shoes. They hurt. You can't return them. So your mind changes the story: "Actually... I love them." 👟
 
-It's called Cognitive Dissonance: when what we do and what we believe don't match, the belief moves.
+It's called Cognitive Dissonance: when what we do and what we believe don't match, we change what we believe.
 
 So don't stop at the sale. Help your client feel right about saying yes.
 
-What was your first lie today? 👇
+What did you buy and pretend to love? 👇
 
 Hariken. Make them right.
 📩 hariken.bd

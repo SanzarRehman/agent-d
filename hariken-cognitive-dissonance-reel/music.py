@@ -1,7 +1,7 @@
 import numpy as np,mido,subprocess,sys
 from scipy.io import wavfile
 from scipy.signal import butter,sosfilt,fftconvolve
-SR=48000;T=55.5;N=int(SR*T);rg=np.random.default_rng(7);tt=np.arange(N)/SR
+SR=48000;T=53.708;N=int(SR*T);rg=np.random.default_rng(7);tt=np.arange(N)/SR
 def syn(name,prog,notes,gain,ch=0):   # notes: (start s, pitch, length s, velocity)
     mf=mido.MidiFile(ticks_per_beat=500);tr=mido.MidiTrack();mf.tracks.append(tr);tr.append(mido.MetaMessage('set_tempo',tempo=500000));tr.append(mido.Message('program_change',program=prog,channel=ch));ev=[]
     for b,n,d,v in notes:ev+=[(b,1,n,v),(b+d,0,n,0)]
@@ -64,13 +64,34 @@ def warm(a,ch,d,v):
         if i*.25<d:pn.append((a+i*.25,n,1.4,v-4))
 warm(47.55,[50,57,62,66],1.3,80);warm(48.9,[43,50,55,59],1.1,70);warm(50.65,[50,57,62,66],1.6,84);warm(52.3,[43,50,59,62],1.0,70);warm(53.3,[45,52,57,61],1.9,60)
 be+=[(50.7+i*.09,n,2,92) for i,n in enumerate((74,78,81,86))]
+D=-1.7845
+def cut(E):   # keep the old start and end, drop the old middle
+    q=[(e if e[0]<9.05 else (e[0]+D,)+tuple(e[1:])) for e in E if e[0]<9.05 or e[0]>=40.85];E.clear();E.extend(q)
+for E in(pz,ce,st,pn,tim,be,mar,lo,bs):cut(E)
+# the shoe story
+be+=[(9.3+i*.08,n,1.4,84) for i,n in enumerate((74,78,81,86,90))];groove(9.3,12.9,52,66,MAJ);tim.append((9.15,38,.5,80))
+be+=[(11.5+i*.1,n,.5,86-i*2) for i,n in enumerate((93,90,86,81,78,74,69,66))]
+tim.append((13.38,38,1,122));lo+=[(13.38,n,.9,108) for n in(37,38,44)];bs+=[(13.38,38,.3,96),(13.75,37,.5,96)]
+groove(14.45,15.65,52,60,MIN);sly(14.45,15.6,76)
+for i in range(4):be.append((15.68+i*.22,86 if i%2==0 else 80,.2,74))
+st+=[(16.75,n,1.5,56) for n in(50,57,62,66)];be+=[(17.2,81,1,92),(17.33,86,1.2,92)]
+st+=[(18.3,n,2.1,56) for n in(46,53,58,61)];bs+=[(18.94,46,.25,92),(19.24,41,.6,94)]
+for i in range(9):tim.append((19.95+i*.095,38,.1,44+i*7))
+st+=[(20.84,n,1.1,100) for n in(61,62,63,68,69,70)];lo+=[(20.84,n,1.0,92) for n in(37,38,50,51)];tim.append((20.84,38,1,118))
+groove(22.25,22.8,50,56,MIN);tim.append((22.85,38,.6,112));bs+=[(23.31,45,.2,80),(23.56,38,.5,84)]
+mar+=[(24.72+i*.05,60+i*2,.2,58+i*4) for i in range(12)];be+=[(25.22+i*.07,n,1.5,94) for i,n in enumerate((74,78,81,86))];st+=[(25.22,n,1.0,76) for n in(50,57,62,66)]
+groove(26.3,28.9,54,66,MAJ);sly(26.3,28.9,76);be+=[(27.48,86,1,88),(27.61,90,1.2,88)]
+for a,c in((29.05,[50,57,62]),(31.08,[46,53,58]),(31.85,[45,52,57,61])):st+=[(a,n,1.9 if a<30 else .75 if a<31.5 else 1.4,80) for n in c];ce.append((a,c[0]-12,.9,90))
+groove(33.5,35.5,50,62,MAJ)
+st+=[(35.61,n,1.05,100) for n in(61,62,63,68,69,70)];lo+=[(35.61,n,1.0,96) for n in(37,38,50,51)];tim.append((35.61,38,1,118))
+st+=[(37.63,n,1.3,86) for n in(50,57,62,66,69)];ce.append((37.63,38,1.3,100));be+=[(37.63+i*.07,n,1.8,96) for i,n in enumerate((74,78,81,86))]
 m=syn('pz',45,pz,.9)*.9+syn('ce',32,ce,.8)*1.1+syn('st',48,st,.55)*.7+syn('pn',0,pn,.9)*.8+syn('tim',47,tim,.9)*.85+syn('be',9,be,.9)*.8+syn('mar',12,mar,.9)*.9+syn('lo',58,lo,.8)*.7+syn('bs',70,bs,.9)*.9
 L=int(.3*SR);e=np.arange(L)/SR;kick=np.sin(2*np.pi*(47*e+2.3*(1-np.exp(-e*30))))*np.exp(-e*12)
-for a,b in((.05,7.2),(10.68,13),(17.6,21.5),(24,26.3),(29.9,31.6),(35.35,37.8),(40.9,42.4)):
+for a,b in((.05,7.2),(9.3,12.9),(14.45,15.6),(26.3,28.9),(33.5,35.5),(39.12,40.62)):
     for i in range(int((b-a)/.5)):add(m,kick,a+i*.5,.24 if i%2==0 else .14)
     for i in range(int((b-a)/.25)):add(m,bp(rg.normal(0,1,1500),5000,11000)*np.exp(-np.arange(1500)/260),a+i*.25,.045 if i%2 else .02,.3)
 g=np.ones(N)
-for a,b in((8.5,9.1),(28.35,28.68),(39.1,39.68),(50.1,50.6)):g[(tt>a)&(tt<b)]=0
+for a,b in((8.5,9.1),(21.9,22.2),(24.05,24.65),(28.9,29.0),(36.72,37.58),(48.32,48.82)):g[(tt>a)&(tt<b)]=0
 m*=fftconvolve(g,np.ones(960)/960,'same')[:,None];fx=np.zeros((N,2))
 def noise(d,a,b,pk,cr=.9):
     n=int(d*SR);x=np.linspace(0,1,n);env=np.where(x<pk,(x/pk)**2,((1-x)/(1-pk))**1.6);c=np.repeat(rg.random(n//90+1)**3,90)[:n];return bp(rg.normal(0,1,n),a,b)*env*(1-cr*.5+cr*c)
@@ -78,6 +99,9 @@ ding=lambda f,d=1.1:(lambda e:(np.sin(2*np.pi*f*e)+.35*np.sin(2*np.pi*f*2.76*e)*
 tick=bp(rg.normal(0,1,3000),1500,5200)*np.exp(-np.arange(3000)/260);thud=bp(rg.normal(0,1,9000),70,900)*np.exp(-np.arange(9000)/1100)
 
 
+add0=add
+def add(o,x,t,g,pan=0):   # same cut for the sound effects
+    if t<9.05 or t>=40.85:add0(o,x,t if t<9.05 else t+D,g,pan)
 def whistle(t,d,f0,f1,g):   # the nose grows
     n=int(d*SR);x=np.linspace(0,1,n);f=f0*(f1/f0)**(x**.8)*(1+.012*np.sin(2*np.pi*7*x*d*1.5));p=2*np.pi*np.cumsum(f)/SR;w=(np.sin(p)+.18*np.sin(2*p)+.05*rg.normal(0,1,n))*np.minimum(1,x*25)*np.minimum(1,(1-x)*9);add(fx,w,t,g)
 whistle(.60,.42,480,900,.10);whistle(1.26,.36,800,1250,.10);whistle(3.35,.45,480,950,.07);whistle(4.05,.35,850,1300,.08);whistle(6.2,.38,500,1250,.09);whistle(7.92,.24,500,1400,.10)
@@ -102,10 +126,22 @@ add(fx,thud,42.52,1.6)
 for i in range(7):add(fx,tick,43.6+i*.45,.25,(-.3,.3)[i%2])
 add(fx,noise(1.1,60,420,.9,.3),46.45,.6);add(fx,thud,47.55,.9);add(fx,noise(.9,300,4000,.2,.6),48.62,.3)
 add(fx,noise(.45,900,8000,.5),50.3,.35);add(fx,thud,50.72,.4)
+add=add0
+for t in(12.95,14.45,16.7,22.25,24.2,26.25,28.95,33.5):add(fx,noise(.26,1400,8500,.25),t-.05,.22)
+add(fx,noise(.4,700,6000,.4,1),9.25,.35);add(fx,noise(.18,900,7000,.3),11.45,.3)
+for i in range(9):add(fx,noise(.3,900,7000,.4,1),11.5+i*.09,.16,rg.uniform(-.5,.5))
+add(fx,noise(.22,300,5000,.05,1),13.37,1.0);add(fx,thud,13.38,1.5)
+for i in range(4):add(fx,noise(.12,500,6000,.1,1),13.66+i*.28,.45*.75**i)
+for i in range(8):add(fx,tick,14.5+i*.15,.3,(-.3,.3)[i%2])
+add(fx,noise(.25,900,7000,.3),16.8,.35);add(fx,noise(.25,900,7000,.3),18.3,.35);add(fx,thud,20.84,1.5);add(fx,noise(.4,300,5000,.05,.9),20.84,.5)
+add(fx,thud,22.85,1.6);add(fx,noise(.4,900,8000,.5),24.7,.4);add(fx,tick,25.2,.8)
+whistle(26.42,.5,480,950,.10);whistle(27.28,.45,850,1350,.10)
+for i in range(3):add(fx,noise(.8,800,7000,.45),28.98+i*.16,.24,(-.3,0,.3)[i])
+add(fx,thud,35.61,1.5);add(fx,noise(.4,300,5000,.05,.9),35.61,.5);add(fx,noise(.35,700,6000,.5),36.85,.3);add(fx,tick,37.63,1.0);add(fx,thud,37.63,1.0)
 v=wavfile.read('vo.wav')[1].astype(float)/32768;v=sosfilt(butter(2,75,'high',fs=SR,output='sos'),v);v=v+.12*sosfilt(butter(1,180,'low',fs=SR,output='sos'),v)
 w=int(.12*SR);en=np.sqrt(fftconvolve(v**2,np.ones(w)/w,'same').clip(1e-9));act=en>.01;k=np.where(act,(np.median(en[act])/en.clip(.012))**.35,1).clip(.6,1.7);v=v*fftconvolve(k,np.ones(w)/w,'same')
 V=np.zeros(N);i=int(.4*SR);V[i:i+len(v)]=v[:N-i];V*=.14/np.sqrt((v[act]**2).mean())
 en=np.sqrt(fftconvolve(V**2,np.ones(w*2)/(w*2),'same').clip(1e-12));h=np.hanning(int(.4*SR));d=fftconvolve(np.clip(en/.07,0,1),h/h.sum(),'same')
 on=np.abs(m).sum(1)>1e-3;m*=.105/np.sqrt((m[on]**2).mean());fade=np.clip((T-tt)/.5,0,1)
 M=m*((1-.60*d)*fade)[:,None];mixd=V[:,None]+M+fx*((1-.3*d)*fade)[:,None];mixd=np.tanh(mixd*1.15)/1.15
-q=lambda x:round(20*np.log10(np.sqrt((x**2).mean())+1e-9),1);a=d>.8;print('peak',abs(mixd).max().round(2),'| talking: voice',q(V[a]),'music',q(M[a]),'fx',q(fx[a]));print('mix per 2s',[q(mixd[i*2*SR:(i+1)*2*SR]) for i in range(27)],'silence',q(mixd[int(5.0*SR):int(5.3*SR)]));wavfile.write('mix.wav',SR,(mixd*32767).astype(np.int16))
+q=lambda x:round(20*np.log10(np.sqrt((x**2).mean())+1e-9),1);a=d>.8;print('peak',abs(mixd).max().round(2),'| talking: voice',q(V[a]),'music',q(M[a]),'fx',q(fx[a]));print('mix per 2s',[q(mixd[i*2*SR:(i+1)*2*SR]) for i in range(26)],'silence',q(mixd[int(5.0*SR):int(5.3*SR)]));wavfile.write('mix.wav',SR,(mixd*32767).astype(np.int16))
