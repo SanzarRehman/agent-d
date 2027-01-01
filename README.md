@@ -11,3 +11,4 @@
 | `hariken-mind-reel` | Inside the client's mind, paper cut-out Reel | `out/hariken_mind_reel_v1.mp4` |
 | `hariken-elevator-reel` | The elevator that never got faster, paper cut-out Reel | `out/hariken_elevator_reel_v1.mp4` |
 | `hariken-mere-exposure-reel` | The Mere Exposure Effect, paper cut-out Reel | `out/hariken_mere_exposure_reel_v1.mp4` |
+| `hariken-loss-aversion-reel` | Loss Aversion, paper cut-out Reel | `out/hariken_loss_aversion_reel_v1.mp4` |
