@@ -1,1 +1,10 @@
-# agent-d
+# Hariken marketing
+
+| Folder | What it is | Final video |
+|---|---|---|
+| `hariken-ticketing-reel` | New generation of ticketing, Mirpur stadium | `out/hariken_mirpur_ticketing_v3.mp4` |
+| `hariken-tower-reel` | 3D tower Reel | `out/hariken_tower_reel_v3.mp4` |
+| `hariken-3d-house` | Interactive 3D house demo | |
+| `hariken-reel` | Bangla pencil Reel | `out/hariken_reel_bn_v6.mp4` |
+| `hariken-inbox-dots` | AI inbox, dot animation sample | `out/hariken_dots_sample.mp4` |
+| `brand` | Hariken logo and the Archivo font (open licence) | |
