@@ -1,7 +1,10 @@
 """python3 edit_full.py <folder with the 1080p parts> <text folder> <mix.wav> <out.mp4> : the full quality edit, 36.5 s"""
-import sys,subprocess,cv2,numpy as np
+import sys,subprocess,cv2,numpy as np,lens
+from multiprocessing.pool import ThreadPool as Pool
 D,X,W,O=sys.argv[1:5];F=['1080p_v2_part1_8.mp4','1080p_v2_part2_9.mp4','1080p_v2_part3_10.mp4','1080p_v2_part4_11.mp4'];NF=876
-def read(f):
+def read(p):
+    src=raw(F[p]);return src if p==1 else POOL.imap(lens.job,((p,f,i) for i,f in enumerate(src)),4)
+def raw(f):
     c=cv2.VideoCapture(f'{D}/{f}')
     while 1:
         ok,i=c.read()
@@ -20,7 +23,7 @@ def frames():
     last=None
     for p in(0,1,2):
         gain=None;buf=[]
-        for i,f in enumerate(read(F[p])):
+        for i,f in enumerate(read(p)):
             if p==2:f=unlit(f,i)
             if p and i==0:gain=last.mean((0,1))/f.mean((0,1));continue     # same picture as the last one: skip it
             if p and i<14:f=np.clip(f*(1+(gain-1)*(1-i/14)),0,255).astype(np.uint8)
@@ -28,7 +31,7 @@ def frames():
             if p==2 and i>=136:buf.append(f)
             else:yield f
     H=[]
-    for i,f in enumerate(read(F[3])):
+    for i,f in enumerate(read(3)):
         H=(H+[f])[-30:]
         if i<8:a=(i+1)/9;yield cv2.addWeighted(buf[i],1-a,f,a,0)
         else:yield f
@@ -36,6 +39,7 @@ def frames():
     while 1:yield q[i%len(q)];i+=1
 T={n:cv2.imread(f'{X}/{n}.png',-1).astype(np.float32) for n in'q0 a b c g m1 m2 m3 e1 e2'.split()}
 C=[('q0',.15,1.72,.12,.12),('a',4.1,7.9,.3,.3),('b',21.0,24.8,.35,.3),('c',25.5,28.3,.25,.3),('g',28.5,99,.6,.1),('m1',29.1,32.6,.18,.3),('m2',30.1,32.6,.18,.3),('m3',31.3,32.6,.18,.3),('e1',32.95,99,.35,.1),('e2',33.55,99,.35,.1)]
+POOL=Pool(4)
 R=(lambda a:a[a.index('--at')+1].split(','))(sys.argv) if '--at' in sys.argv else None      # --at 1,2,3 : only save these seconds as pictures
 if not R:ff=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s','1080x1920','-r','24','-i','-','-i',W,'-vf','scale=out_range=tv:out_color_matrix=bt709,format=yuv420p','-c:v','libx264','-crf','17','-maxrate','18M','-bufsize','30M','-preset','medium','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','256k','-t','36.5','-movflags','+faststart',O],stdin=subprocess.PIPE)
 for n,f in enumerate(frames()):
@@ -53,4 +57,5 @@ for n,f in enumerate(frames()):
     f=np.clip(f,0,255).astype(np.uint8)
     if R:cv2.imwrite(f'{O}_{t:05.2f}.png',cv2.resize(f,(360,640),interpolation=cv2.INTER_AREA))
     else:ff.stdin.write(f.tobytes())
-if not R:ff.stdin.close();sys.exit(ff.wait())
+if R:POOL.terminate();sys.exit()
+ff.stdin.close();c=ff.wait();POOL.terminate();sys.exit(c)
