@@ -6,7 +6,7 @@ The key is never in this file. It is a network secret: host generativelanguage.g
 A failed call is never repeated by itself."""
 import base64,json,os,sys,time,urllib.request,urllib.error
 B=os.environ.get('OMNI_BASE','https://generativelanguage.googleapis.com');M='gemini-omni-1.2-flash'
-H={'Content-Type':'application/json','x-goog-api-key':'placeholder'}   # replaced on the way out
+H={'Content-Type':'application/json','x-goog-api-key':os.environ.get('GEMINI_KEY','placeholder')}   # a saved network secret replaces the placeholder
 RATE={'360p':.0232,'720p':.0695,'1080p':.1043}
 here=os.path.dirname(os.path.abspath(__file__));W=os.environ.get('OMNI_OUT',os.path.join(here,'out'));LOG=os.path.join(W,'spend.json')
 def call(path,body=None,raw=False,t=900):
@@ -14,11 +14,12 @@ def call(path,body=None,raw=False,t=900):
     try:d=urllib.request.urlopen(r,timeout=t).read()
     except urllib.error.HTTPError as e:sys.exit(f'HTTP {e.code}: '+e.read().decode(errors='replace')[:900])
     return d if raw else json.loads(d)
+def cost(u):return u['total_output_tokens']*12e-6+u.get('total_thought_tokens',0)*9e-6+u.get('total_input_tokens',0)*1.5e-6
 def main():
     if sys.argv[1]=='check':print('key works:',call('/v1beta/models/'+M,t=60).get('name'));return
     n,res,cap=int(sys.argv[1]),sys.argv[2],float(sys.argv[3]);os.makedirs(W,exist_ok=True)
     log=json.load(open(LOG)) if os.path.exists(LOG) else []
-    spent=sum(x['usd'] for x in log);worst=RATE[res]*10*n   # worst case: the whole longer video is billed again
+    spent=sum(x['usd'] for x in log);worst=RATE[res]*10+.05*n   # new seconds + reading the earlier part (measured: only new seconds are billed)
     print(f'spent ${spent:.2f}, this part at most ${worst:.2f}, limit ${cap:.2f}')
     if spent+worst>cap:sys.exit('STOP: could pass the limit. Nothing sent.')
     P=json.load(open(os.path.join(here,'prompts.json')))
@@ -26,7 +27,7 @@ def main():
     if n==1:b['response_format']['aspect_ratio']='9:16'
     else:b['previous_interaction_id']=[x for x in log if x['part']==n-1 and x['res']==res][-1]['id']
     t0=time.time();r=call('/v1beta/interactions',b)
-    u=r.get('usage') or {};tok=u.get('total_output_tokens');usd=tok*12e-6 if tok else worst
+    u=r.get('usage') or {};tok=u.get('total_output_tokens');usd=cost(u) if tok else worst
     log.append(dict(part=n,res=res,id=r.get('id'),status=r.get('status'),usage=u,usd=round(usd,4),measured=bool(tok)));json.dump(log,open(LOG,'w'),indent=1)
     print(r.get('status'),f'{time.time()-t0:.0f}s',f'cost ${usd:.3f}','' if tok else '(no usage given, worst case assumed)',u)
     v=[c for s in r.get('steps',[]) if s.get('type')=='model_output' for c in s.get('content',[]) if c.get('type')=='video']
