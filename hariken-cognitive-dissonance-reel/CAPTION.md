@@ -8,11 +8,13 @@ You buy expensive shoes. They hurt. You can't return them. So your mind changes 
 
 It's called Cognitive Dissonance: when what we do and what we believe don't match, we change what we believe.
 
-So don't stop at the sale. Help your client feel right about saying yes.
+Your client is the same. They buy from you, go home happy, and then someone asks: "You paid HOW much?!" 😳
 
-What did you buy and pretend to love? 👇
+Give them a good answer before they go home.
 
-Hariken. Make them right.
+Who asks you "how much?!" every time? Tag them. 👇
+
+Hariken. Make them proud.
 📩 hariken.bd
 
 #Hariken #CognitiveDissonance #Psychology #Marketing #Branding #Bangladesh

@@ -11,5 +11,5 @@ await p.evaluate(async()=>{await setup();const P=[...document.querySelectorAll('
 const shot=async(t,q)=>Buffer.from(await p.evaluate(([t,q])=>{draw(t);return cv.toDataURL('image/jpeg',q).split(',')[1]},[t,q]),'base64');
 const[,,m,a,o]=process.argv;
 if(m=='sheet'){const T=a.split(',').map(Number);fs.mkdirSync('t',{recursive:true});for(const f of fs.readdirSync('t'))fs.unlinkSync('t/'+f);const s=Date.now();for(let i=0;i<T.length;i++)fs.writeFileSync(`t/${String(i).padStart(3,'0')}.jpg`,await shot(T[i],.92));console.log(((Date.now()-s)/T.length/1000).toFixed(2),'s per frame');const c=Math.min(9,T.length),r=Math.ceil(T.length/c);require('child_process').execSync(`ffmpeg -v error -y -i t/%03d.jpg -vf "scale=300:-1,tile=${c}x${r}" -frames:v 1 ${o}`)}
-else{fs.mkdirSync('f',{recursive:true});for(let i=+a;i<(+process.env.NF||1289);i+=+o)if(!fs.existsSync(`f/${String(i).padStart(4,'0')}.jpg`))fs.writeFileSync(`f/${String(i).padStart(4,'0')}.jpg`,await shot(i/24,.96))}
+else{fs.mkdirSync('f',{recursive:true});for(let i=+a;i<(+process.env.NF||1380);i+=+o)if(!fs.existsSync(`f/${String(i).padStart(4,'0')}.jpg`))fs.writeFileSync(`f/${String(i).padStart(4,'0')}.jpg`,await shot(i/24,.96))}
 await b.close()})()
