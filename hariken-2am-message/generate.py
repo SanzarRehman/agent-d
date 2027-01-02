@@ -3,6 +3,8 @@
   python3 generate.py 1 360p 1.00      make part 1; refuse if total spend could pass $1.00
   python3 generate.py 2 360p 1.00      continue part 1 (then 3 continues 2)
   python3 generate.py 2 360p 1.40 a.png   version 2: start exactly from this picture (the last frame of the part before)
+  python3 generate.py 1 1080p 6.00 new       part 1 from words only; parts 2-4 then start from the last picture of the part before
+  python3 generate.py 3 1080p 6.00 remaster   same part again, sharper: edits the approved 360p part
 The key is never in this file. It is a network secret: host generativelanguage.googleapis.com, header x-goog-api-key.
 A failed call is never repeated by itself."""
 import base64,json,os,sys,time,urllib.request,urllib.error
@@ -21,13 +23,17 @@ def main():
     n,res,cap=int(sys.argv[1]),sys.argv[2],float(sys.argv[3]);os.makedirs(W,exist_ok=True)
     log=json.load(open(LOG)) if os.path.exists(LOG) else []
     spent=sum(x['usd'] for x in log);worst=RATE[res]*10+.05*n   # new seconds + reading the earlier part (measured: only new seconds are billed)
-    if len(sys.argv)>4:worst=RATE[res]*json.load(open(os.path.join(here,'prompts.json')))['v2'][str(n)]['sec']+.03
+    if len(sys.argv)>4:worst=RATE[res]*json.load(open(os.path.join(here,'prompts.json')))['v2'].get(str(n),{'sec':10})['sec']+.08
     print(f'spent ${spent:.2f}, this part at most ${worst:.2f}, limit ${cap:.2f}')
     if spent+worst>cap:sys.exit('STOP: could pass the limit. Nothing sent.')
     P=json.load(open(os.path.join(here,'prompts.json')))
     img=sys.argv[4] if len(sys.argv)>4 else None
-    if img:
-        q=P['v2'][str(n)];b={'model':M,'input':[{'type':'image','data':base64.b64encode(open(img,'rb').read()).decode(),'mime_type':'image/png'},{'type':'text','text':q['text']+'\n\nStyle: '+P['v2_style']}],'response_format':{'type':'video','resolution':res,'duration':f"{q['sec']}s",'aspect_ratio':'9:16','delivery':'uri'}}
+    rem=img=='remaster';new=img=='new'
+    if rem:
+        q=P['v2'].get(str(n),{'sec':10});b={'model':M,'previous_interaction_id':[x for x in log if x['part']==n and x['res']=='360p' and (n==1 or x['usage']['total_input_tokens']<5000)][-1]['id'],'input':P['remaster'],'response_format':{'type':'video','resolution':res,'delivery':'uri'}}
+    elif new:b={'model':M,'input':P['v2'][str(n)]['text']+'\n\nStyle: '+P['v3_style'],'response_format':{'type':'video','resolution':res,'duration':'10s','aspect_ratio':'9:16','delivery':'uri'}}
+    elif img:
+        q=P['v2'][str(n)];b={'model':M,'input':[{'type':'image','data':base64.b64encode(open(img,'rb').read()).decode(),'mime_type':'image/png'},{'type':'text','text':q['text']+'\n\nStyle: '+P['v3_style']}],'response_format':{'type':'video','resolution':res,'duration':f"{q['sec']}s",'aspect_ratio':'9:16','delivery':'uri'}}
     else:b={'model':M,'input':P['parts'][n-1]+'\n\nStyle: '+P['style'],'response_format':{'type':'video','resolution':res,'duration':'10s','delivery':'uri'}}
     if img:pass
     elif n==1:b['response_format']['aspect_ratio']='9:16'
@@ -38,7 +44,7 @@ def main():
     print(r.get('status'),f'{time.time()-t0:.0f}s',f'cost ${usd:.3f}','' if tok else '(no usage given, worst case assumed)',u)
     v=[c for s in r.get('steps',[]) if s.get('type')=='model_output' for c in s.get('content',[]) if c.get('type')=='video']
     if not v:sys.exit('no video: '+json.dumps(r)[:900])
-    f=os.path.join(W,f"{res}_{'v2_part' if img else 'to_part'}{n}_{len(log)}.mp4")
+    f=os.path.join(W,f"{res}_{'remaster' if rem else 'v2_part' if img else 'to_part'}{n}_{len(log)}.mp4")
     if v[0].get('data'):d=base64.b64decode(v[0]['data'])
     else:
         i=v[0]['uri'].split('files/')[1].split(':')[0].split('?')[0]
