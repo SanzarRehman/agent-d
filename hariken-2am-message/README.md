@@ -1,16 +1,14 @@
-# The 2 AM message (in progress)
+# The 2 AM message
 
-A 30 second vertical video: a customer's message flies through Dhaka at night as a glowing paper plane, and the Hariken lantern catches it. Ends with "No customer will be missed."
+A 36 second vertical video. At 2 AM a customer's message leaves the phone as a glowing paper plane and flies through Dhaka. The shop owner is asleep, so the Hariken lantern catches it. Ends with "No customer will be missed."
 
-- `prompts.json`: the three 10 second parts and the shared look.
-- `generate.py`: makes one part per run with Gemini Omni 1.2 Flash. **It costs money.** It refuses to run if the spending limit could be passed, and the notes at the top explain the key.
-- Phone text, logo and last line are added later with our own tools, not by the AI.
+- `final/`: the finished 1080p video. `CAPTION.md`: the post text.
+- `parts_1080p/`: the four parts made with Gemini Omni 1.2 Flash, plus the test 1 video, used only for its sound. Each part starts from the last picture of the one before.
+- `prompts.json`: all prompts. The final used `v2` parts 1 to 4 with `v3_style`.
+- `generate.py`: makes one part per run. **It costs money** and refuses to run if the spending limit could be passed. The notes at the top explain the key.
+- `text.js`, `sound_full.py`, `edit_full.py`: captions, soundtrack and final join. Free to run again. The soundtrack is cut only from sound made by Gemini.
+- `test/`, `parts_360p/`, `sound.py`, `edit.py`, `finish.js`: the two cheap 360p tests.
 
-- `text.js`, `sound.py`, `edit.py`: captions, soundtrack and final join. Free to run again. The soundtrack is cut only from the sound Gemini recorded; the first computer-made version sounded unnatural.
-- `finish.js`: the simple ending used for test 1.
-- `parts_360p/`: the four AI parts used in test 2, plus test 1 without text (`360p_to_part3_3.mp4`), used for its sound. Each part starts from the last frame of the one before.
-- `test/`: test 1 (30 seconds) and test 2 (36 seconds). Both tests together cost about $1.33.
+Rebuild the final: `mkdir t; node text.js t; python3 sound_full.py parts_1080p mix.wav; python3 edit_full.py parts_1080p t mix.wav out.mp4`
 
-To rebuild test 2: `mkdir t; node text.js t; python3 sound.py parts_360p mix.wav; python3 edit.py parts_360p t mix.wav out.mp4`
-
-Status: test 2 done. Next is the 1080p version, if approved.
+Total cost by the usage numbers: about $5.17, including both tests and one sharpening try.
